@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """사진소(SAJINSO) 정적 사이트 빌드
 사용: python3 build.py [출력 폴더]   (기본 dist. 이미지는 img.py 가 같은 폴더에 만든다)"""
-import os, sys, json, hashlib, html, shutil
+import os, json, sys, json, hashlib, html, shutil
 from datetime import date
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from data import *  # noqa
@@ -182,30 +182,33 @@ def ex_alt(s):
 
 
 SET = {x[0]: x for x in SETS}
-SHOW_SIZES = '(max-width:900px) 78vw, 430px'
+SHOW_SIZES = '(max-width:900px) 92vw, 520px'
+
+
+POS = json.load(open(os.path.join(ROOT, 'img-src', 'flat', 'pos.json')))
 
 
 def show(sets, autoplay=True):
-    """휴대폰에 있던 사진 -> 사진소가 만든 사진 (같은 사람). 여러 세트면 단추로 바꾼다"""
-    prints, phones, caps, tabs = [], [], [], []
+    """실사 장면: 테이블 위 휴대폰(원래 사진)과 인화한 사진(사진소가 만든 사진, 같은 사람). 여러 세트면 단추로 바꾼다"""
+    scenes, caps, tabs = [], [], []
     for i, sid in enumerate(sets):
         _id, label, svc, alt_b, alt_a = SET[sid]
         s = SERVICE[svc]
-        on = ' class="on"' if i == 0 else ' aria-hidden="true"'
+        pb, pa = POS[sid]['b'], POS[sid]['a']
+        cls = ' class="scene on"' if i == 0 else ' class="scene" aria-hidden="true"'
         load = 'fetchpriority="high"' if i == 0 else 'loading="lazy"'
-        a560, a800 = u(f'/assets/img/show/{sid}-a-560.webp'), u(f'/assets/img/show/{sid}-a-800.webp')
-        prints.append(f'<img{on} src="{a560}" srcset="{a560} 560w, {a800} 800w" sizes="{SHOW_SIZES}" width="560" height="700" alt="{E(alt_a)} 예시" {load} decoding="async">')
-        b240, b480 = u(f'/assets/img/show/{sid}-b-240.webp'), u(f'/assets/img/show/{sid}-b-480.webp')
-        phones.append(f'<img{on} src="{b240}" srcset="{b240} 240w, {b480} 480w" sizes="160px" width="240" height="320" alt="{E(alt_b)} 예시" {load} decoding="async">')
-        caps.append(f'<a{on} href="{svc_url(s)}" tabindex="{0 if i == 0 else -1}">{E(s["name"])} <span>{won(s["price1"])}</span></a>')
+        f = {w: u(f'/assets/img/flat/{sid}-{w}.webp') for w in (560, 800, 1080)}
+        tb = 'top' if pb[1] < 93 else 'bottom'
+        scenes.append(f'<figure{cls}><img src="{f[800]}" srcset="{f[560]} 560w, {f[800]} 800w, {f[1080]} 1080w" sizes="{SHOW_SIZES}" width="800" height="1000" '
+                      f'alt="휴대폰 속 {E(alt_b)}과, 그 사진으로 만든 {E(alt_a)} 인화 예시" {load} decoding="async">'
+                      f'<span class="tag" style="left:{pb[0]}%;{tb}:{pb[1] if tb == "top" else 3}%" aria-hidden="true">휴대폰에 있던 사진</span>'
+                      f'<span class="tag dark" style="left:{pa[0]}%;top:{min(pa[1], 92)}%" aria-hidden="true">사진소가 만든 사진</span></figure>')
+        caps.append(f'<a{" class=\"on\"" if i == 0 else ""} href="{svc_url(s)}" tabindex="{0 if i == 0 else -1}">{E(s["name"])} <span>1장 {won(s["price1"])}</span></a>')
         tabs.append(f'<button type="button" data-i="{i}" aria-pressed="{"true" if i == 0 else "false"}">{E(label)}</button>')
     tabs_html = f'<div class="show-tabs" role="group" aria-label="예시 고르기">{"".join(tabs)}</div>' if len(sets) > 1 else ''
     return f'''<div class="show"{' data-show' if len(sets) > 1 and autoplay else ''}>
-<div class="show-stage">
-<figure class="show-print"><div class="frame" data-group>{''.join(prints)}</div><figcaption data-group>{''.join(caps)}</figcaption></figure>
-<figure class="show-phone"><div class="screen" data-group>{''.join(phones)}</div><figcaption>휴대폰에 있던 사진</figcaption></figure>
-{I_ARROW}
-</div>
+<div class="show-stage" data-group>{''.join(scenes)}</div>
+<p class="show-cap" data-group>{''.join(caps)}</p>
 {tabs_html}<p class="show-note">예시 사진은 생성형 AI로 만든 이미지예요. 실제 사진은 보내 주신 사진으로 만들어요.</p>
 </div>'''
 
@@ -305,20 +308,20 @@ def home():
     ld = [{'@type': 'ItemList', 'name': '사진소 메뉴', 'itemListElement': items}, faq_ld(HOME_FAQ),
           {'@type': 'Service', '@id': au('/#service'), 'name': '사진소 온라인 사진관', 'serviceType': '사진 제작, 사진 합성, 사진 보정, 사진 복원', 'provider': {'@id': au('/#org')},
            'areaServed': {'@type': 'Country', 'name': '대한민국'}, 'description': '휴대폰으로 찍은 사진을 받아 아기사진, 가족사진, 증명·프로필, 커플·웨딩사진으로 만들고 보정, 복원해 이메일로 보내는 온라인 사진관',
-           'image': au('/assets/img/show/family-a-800.webp'),
+           'image': au('/assets/img/flat/family-1080.webp'),
            'offers': {'@type': 'AggregateOffer', 'priceCurrency': 'KRW', 'lowPrice': min(s['price1'] for s in SERVICES), 'highPrice': max(s['price3'] for s in SERVICES), 'offerCount': len(SERVICES) * 2}}]
-    first = SETS[0][0]
+    first = HOME_SETS[0]
     m = {'path': '/', 'title': '사진소 SAJINSO | 온라인 사진관, AI 사진 제작·합성·보정',
          'desc': '아기 50일·100일·돌사진부터 가족사진, 증명사진, 프로필, 커플·웨딩사진, 사진 보정·복원까지. 휴대폰 사진으로 사진소에서 간편하게 만들어 이틀 안에 이메일로 받아요. 1장 9,900원부터.',
          'kw': '사진소, 온라인 사진관, AI 사진, 사진 합성, 사진 보정, 백일사진, 돌사진, 가족사진, 증명사진, 프로필 사진, 커플사진, 웨딩사진, 사진 복원',
          'og': 'home', 'ogtitle': '사진소 | 사진관에 가지 않아도, 특별한 한 장', 'ld': ld,
-         'preload': [(u(f'/assets/img/show/{first}-a-560.webp'), f'{u(f"/assets/img/show/{first}-a-560.webp")} 560w, {u(f"/assets/img/show/{first}-a-800.webp")} 800w', SHOW_SIZES)]}
+         'preload': [(u(f'/assets/img/flat/{first}-800.webp'), f'{u(f"/assets/img/flat/{first}-560.webp")} 560w, {u(f"/assets/img/flat/{first}-800.webp")} 800w, {u(f"/assets/img/flat/{first}-1080.webp")} 1080w', SHOW_SIZES)]}
     body = f"""<section class="hero" aria-labelledby="h1"><div class="wrap hero-grid">
 <div class="hero-head">
 <h1 id="h1">사진관에 가지 않아도,<br>특별한 한 장</h1>
 <p class="sub">휴대폰에 있는 사진으로 만드는 온라인 사진관</p>
 </div>
-{show([x[0] for x in SETS])}
+{show(HOME_SETS)}
 <div class="hero-body">
 <p class="lead">100일·돌사진, 가족사진, 증명·프로필, 커플·웨딩사진까지. 사진을 올리면 생성형 AI로 장면을 만들고 사람이 원본과 나란히 놓고 끝까지 다듬어 이메일로 보내 드려요.</p>
 <div class="cta-row"><a class="btn btn-ink btn-lg" href="#make">내 사진 만들기</a><a class="btn btn-line btn-lg" href="#menu">메뉴와 가격 보기</a></div>
@@ -592,7 +595,7 @@ def not_found():
 
 # ---------------------------------------------------------------- 사이트맵, robots, llms, 설정
 def extras():
-    imgs = {'/': ['/assets/img/show/' + x[0] + '-a-800.webp' for x in SETS]}
+    imgs = {'/': ['/assets/img/flat/' + x + '-1080.webp' for x in HOME_SETS]}
     for s in SERVICES:
         imgs['/' + s['id'] + '/'] = ['/assets/img/ex/' + s['ex'] + '-800.webp']
     urls = []
