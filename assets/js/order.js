@@ -17,14 +17,17 @@
   function title(p) { return svcOf(p.svc).name + ' ' + (p.pack === 'three' ? 3 : 1) + '장'; }
   function dl(rows) { return rows.filter(function (r) { return r[1]; }).map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>'; }).join(''); }
 
-  function post(body) {
-    var ac = window.AbortController ? new AbortController() : null, t = setTimeout(function () { ac && ac.abort(); }, 60000 + Math.round(body.length / 30000) * 1000);
+  function post(body, redo) {
+    var ac = window.AbortController ? new AbortController() : null, t = setTimeout(function () { ac && ac.abort(); }, 345000 + Math.round(body.length / 30000) * 1000);
     return fetch(C.api, { method: 'POST', body: body, signal: ac ? ac.signal : undefined }).then(function (r) { return r.text(); }).then(function (txt) {
       clearTimeout(t);
       txt = String(txt || '').trim();
+      if (txt.charAt(0) === '{') { try { var j = JSON.parse(txt); if (j && j.st === 'done' && j.imgs && j.imgs.length) return { ok: true, status: 'done', imgs: j.imgs, redo: j.redo || 0, missing: j.missing || 0 }; } catch (e) {} }
+      if (redo) return { ok: false, status: txt };
       var m = /^(ok|dup)(?::(\w+))?$/.exec(txt), st = m ? (m[2] || 'manual') : txt;
       return { ok: !!m && st !== 'canceled', status: st };
     }, function () {
+      if (redo) { clearTimeout(t); return { ok: false, status: navigator.onLine === false ? 'offline' : 'unconfirmed' }; }
       clearTimeout(t);
       if (navigator.onLine === false) return { ok: false, status: 'offline' };
       try { fetch(C.api, { method: 'POST', mode: 'no-cors', body: body }).catch(function () {}); } catch (e) {}
@@ -39,7 +42,7 @@
   }
   function send(pend, orderNo, via) {
     return Promise.all((pend.files || []).map(function (f) {
-      return U.b64(new Blob([f.buf], { type: f.type || 'application/octet-stream' })).then(function (d) { return { role: 'photo', name: f.name, type: f.type, size: f.size, data: d }; });
+      return U.b64(new Blob([f.buf], { type: f.type || 'application/octet-stream' })).then(function (d) { return { role: 'photo', name: f.name, type: f.type, size: f.size, w: f.w || 0, h: f.h || 0, data: d }; });
     })).then(function (fl) {
       var body = JSON.stringify({
         v: 1, kind: 'sj', receipt: pend.receipt, svc: pend.svc, svcName: svcOf(pend.svc).name, pack: pend.pack, style: pend.style, styleName: styleName(pend),
@@ -60,16 +63,75 @@
   }
   function finish(pend, orderNo, r) {
     var rec = { no: orderNo, receipt: pend.receipt, svc: pend.svc, pack: pend.pack, style: pend.style, n: (pend.files || []).length, status: r.status, at: Date.now() };
-    U.ls('sj:sent', JSON.stringify(rec));
     U.ls('sj:pend', null);
-    S.del('pending');
+    if (r.status === 'done') {
+      rec.redo = r.redo; rec.missing = r.missing; rec.imgs = r.imgs.map(b64blob);
+      S.set('res', { no: orderNo, receipt: pend.receipt, imgs: rec.imgs, at: Date.now() }).catch(function () {});
+      U.ls('sj:sent', JSON.stringify(strip(rec)));
+    } else { U.ls('sj:sent', JSON.stringify(rec)); S.del('pending'); }
     done(rec);
   }
+  function strip(rec) { var o = {}; for (var k in rec) if (k !== 'imgs') o[k] = rec[k]; return o; }
+  function b64blob(b) { var s = atob(b), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return new Blob([a], { type: 'image/jpeg' }); }
+  var urls = [];
+  function gallery(rec) {
+    urls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} }); urls = [];
+    var base = '사진소_' + svcOf(rec.svc).name.replace(/\s+/g, '');
+    $('oResGrid').innerHTML = (rec.imgs || []).map(function (b, i) {
+      var u = URL.createObjectURL(b); urls.push(u);
+      return '<li><img src="' + u + '" alt="완성 사진 ' + (i + 1) + '"><a class="btn btn-ink" href="' + u + '" download="' + base + '_' + (i + 1) + '.jpg">' + (rec.imgs.length > 1 ? (i + 1) + '번 ' : '') + '사진 저장</a></li>';
+    }).join('');
+    $('oSaveAll').hidden = (rec.imgs || []).length < 2;
+    $('oRes').hidden = !(rec.imgs || []).length;
+    var left = rec.redo || 0;
+    $('oRedo').hidden = !left;
+    $('oRedoT').textContent = '고칠 점을 적고 누르면, 처음 고른 메뉴와 분위기 그대로 한 번 더 만들어요(' + left + '번 남음). 사진을 올린 이 기기에서만 할 수 있어요.';
+  }
+  $('oSaveAll').addEventListener('click', function () {
+    Array.prototype.forEach.call($('oResGrid').querySelectorAll('a[download]'), function (a, i) { setTimeout(function () { a.click(); }, i * 600); });
+  });
+  $('oRedoBtn').addEventListener('click', function () {
+    var rec = cur, btn = $('oRedoBtn'), er = $('oRedoErr');
+    if (!rec || !(rec.redo > 0)) return;
+    er.hidden = true;
+    S.get('pending').then(function (pend) {
+      if (!pend || !pend.files || !pend.files.length) { er.textContent = '이 기기에 처음 올린 사진이 남아 있지 않아요. 받은 메일에 답장으로 고칠 점을 적어 주시면 사람이 직접 고쳐 드려요.'; er.hidden = false; return; }
+      btn.disabled = true; btn.textContent = '다시 만들고 있어요. 1~3분 걸려요';
+      Promise.all(pend.files.map(function (f) { return U.b64(new Blob([f.buf], { type: f.type || 'image/jpeg' })).then(function (d) { return { role: 'photo', name: f.name, type: f.type, size: f.size, w: f.w || 0, h: f.h || 0, data: d }; }); })).then(function (fl) {
+        return post(JSON.stringify({ v: 1, kind: 'sj', action: 'redo', receipt: rec.receipt, orderNo: rec.no, req: pend.req || '', note: $('oNote').value.trim().slice(0, 500), files: fl }), true);
+      }).then(function (r) {
+        btn.disabled = false; btn.textContent = '다시 만들기';
+        if (r.status === 'done') {
+          rec.imgs = r.imgs.map(b64blob); rec.redo = r.redo; rec.missing = r.missing;
+          S.set('res', { no: rec.no, receipt: rec.receipt, imgs: rec.imgs, at: Date.now() }).catch(function () {});
+          U.ls('sj:sent', JSON.stringify(strip(rec)));
+          $('oDoneH').textContent = '다시 만든 사진이에요'; gallery(rec); return;
+        }
+        er.textContent = r.status === 'noredo' ? '다시 만들기를 이미 썼어요. 받은 메일에 답장으로 고칠 점을 적어 주시면 사람이 직접 고쳐 드려요.'
+          : r.status === 'expired' ? '다시 만들 수 있는 기간(받은 뒤 7일)이 지났어요. 메일로 문의해 주세요.'
+          : r.status === 'redo-manual' ? '이번에는 자동으로 만들지 못해 담당자에게 넘겼어요. 고칠 점을 반영해 메일로 보내 드릴게요.'
+          : r.status === 'unconfirmed' ? '응답이 늦어지고 있어요. 완성되면 메일로 보내 드려요.'
+          : '지금은 다시 만들지 못했어요. 잠시 뒤 다시 눌러 주세요. 계속 안 되면 받은 메일에 답장해 주세요.';
+        er.hidden = false;
+      });
+    });
+  });
+  var cur = null;
 
   function done(rec) {
-    show('oDone');
-    var st = rec.status, wait = st === 'waiting' || st === 'queued', h, t, tl, when = hoursOf(rec) + '시간 안에';
-    if (st === 'sent') {
+    show('oDone'); cur = rec; $('oRes').hidden = true;
+    var st = rec.status, wait = st === 'waiting' || st === 'queued' || st === 'unconfirmed' || st === 'making', h, t, tl, when = hoursOf(rec) + '시간 안에';
+    if (st === 'done') {
+      h = '사진이 완성됐어요';
+      t = (rec.imgs && rec.imgs.length ? '보내 주신 얼굴 그대로 만들었어요. 아래에서 저장하세요. 같은 사진을 결제하신 이메일로도 보냈어요(첨부 파일).' : '완성된 사진을 결제하신 이메일로 보냈어요(첨부 파일). 메일이 보이지 않으면 스팸함도 확인해 주세요.')
+        + (rec.missing ? ' 나머지 ' + rec.missing + '장은 사람이 직접 만들어 ' + when + ' 메일로 보내 드려요.' : '');
+      tl = [['결제 완료', '', 1], ['사진 접수', '', 1], ['자동 제작', '보내 주신 얼굴을 그대로 두고 장면을 만들었어요.', 1], ['받기', '이 화면에서 저장하고, 메일로도 받아요. 결과물은 생성형 AI로 만든 이미지예요.', 1]];
+      if (rec.imgs && rec.imgs.length) gallery(rec);
+      else S.get('res').then(function (x) { if (x && x.no === rec.no && x.imgs && x.imgs.length && cur === rec) { rec.imgs = x.imgs; $('oDoneT').textContent = '보내 주신 얼굴 그대로 만들었어요. 아래에서 저장하세요. 같은 사진을 결제하신 이메일로도 보냈어요(첨부 파일).'; gallery(rec); } }).catch(function () {});
+    } else if (st === 'unconfirmed' || st === 'making') {
+      h = '사진을 만들고 있어요'; t = '보내 주신 사진은 접수됐어요. 완성되면 이 화면과 결제하신 이메일로 보내 드려요. 창을 닫아도 메일로 받을 수 있어요.';
+      tl = [['결제 완료', '', 1], ['사진 접수', '', 1], ['자동 제작', '보통 1~3분 걸려요.', 2], ['받기', '', 0]];
+    } else if (st === 'sent') {
       h = '접수됐어요'; t = '결제를 확인했고, 결제하신 이메일로 접수 확인 메일을 보냈어요. 이제 사진 작업을 시작해요. 메일이 보이지 않으면 스팸함도 확인해 주세요.';
       tl = [['결제 완료', '', 1], ['사진 접수', '보내 주신 사진과 요청사항이 담당자에게 전달됐어요.', 1], ['만들고 다듬기', '장면을 만들고, 얼굴과 손, 옷을 사람이 원본에 맞춰 확인해요.', 2], ['이메일로 받기', '결제 확인 후 ' + when + ' 보내 드려요. 받은 뒤 7일 안에 1번 무료로 고쳐 드려요.', 0]];
     } else if (st === 'waiting') {
@@ -92,9 +154,9 @@
         if (++n > 40) { clearInterval(poll); return; }
         fetch(C.api + '?s=' + encodeURIComponent(rec.no) + '&r=' + encodeURIComponent(rec.receipt)).then(function (r) { return r.text(); }).then(function (x) {
           var m = /^st:(\w+)/.exec(String(x || ''));
-          if (m && m[1] !== rec.status && (m[1] === 'sent' || m[1] === 'manual')) { rec.status = m[1]; U.ls('sj:sent', JSON.stringify(rec)); done(rec); }
+          if (m && m[1] !== rec.status && (m[1] === 'sent' || m[1] === 'manual' || m[1] === 'done')) { rec.status = m[1]; U.ls('sj:sent', JSON.stringify(strip(rec))); done(rec); }
         }).catch(function () {});
-      }, 20000);
+      }, st === 'unconfirmed' || st === 'making' ? 10000 : 20000);
     }
   }
 
@@ -108,8 +170,13 @@
     working(pend, orderNo, '사진을 보내고 있어요');
     $('oMsg').textContent = '사진 ' + (pend.files || []).length + '장을 올리고 있어요. 창을 닫지 말고 잠시만 기다려 주세요.';
     $('oMsg').hidden = false; $('oBarBox').hidden = false;
-    var stop = progress((pend.files || []).reduce(function (n, f) { return n + (f.size || 0); }, 0) * 1.35);
+    var bytes = (pend.files || []).reduce(function (n, f) { return n + (f.size || 0); }, 0), stop = progress(bytes * 1.35 + 4e7);
+    var stage = setTimeout(function () {
+      $('oWorkH').textContent = '사진을 만들고 있어요';
+      $('oMsg').textContent = '사진이 잘 올라갔어요. 결제가 확인되면 보내 주신 얼굴 그대로 사진을 만들어요. 보통 1~3분 걸리니 창을 닫지 말고 기다려 주세요. 사람이 만드는 메뉴라면 바로 접수 화면으로 넘어가요.';
+    }, Math.min(25000, 3000 + bytes / 400));
     send(pend, orderNo, via).then(function (r) {
+      clearTimeout(stage);
       stop(r.ok);
       if (!r.ok) { $('oErr').innerHTML = fail(r); $('oErr').hidden = false; $('oRetryBox').hidden = r.status === 'used' || r.status === 'canceled'; $('oMsg').hidden = true; return; }
       finish(pend, orderNo, r);
@@ -142,7 +209,7 @@
       var it = { name: file.name, size: file.size, busy: true, url: '' };
       try { it.url = URL.createObjectURL(file); } catch (e) {}
       fx.push(it); fbusy++;
-      U.prep(file).then(function (r) { it.blob = r.blob; it.name = r.name; it.type = r.type; it.size = r.size; if (r.raw && !/^image\/(jpe?g|png|webp|gif)$/i.test(r.type || '')) it.url = ''; }).then(function () { it.busy = false; fbusy--; frender(); });
+      U.prep(file).then(function (r) { it.blob = r.blob; it.name = r.name; it.type = r.type; it.size = r.size; it.w = r.w; it.h = r.h; if (r.raw && !/^image\/(jpe?g|png|webp|gif)$/i.test(r.type || '')) it.url = ''; }).then(function () { it.busy = false; fbusy--; frender(); });
     });
     $('fInput').value = ''; frender();
   });
@@ -155,7 +222,7 @@
       : !fx.length ? '사진을 한 장 이상 올려 주세요.' : '';
     er.textContent = msg; er.hidden = !msg;
     if (msg) return;
-    Promise.all(fx.map(function (f) { return (f.blob.arrayBuffer ? f.blob.arrayBuffer() : new Response(f.blob).arrayBuffer()).then(function (buf) { return { role: 'photo', name: f.name, type: f.type, size: f.size, buf: buf }; }); })).then(function (list) {
+    Promise.all(fx.map(function (f) { return (f.blob.arrayBuffer ? f.blob.arrayBuffer() : new Response(f.blob).arrayBuffer()).then(function (buf) { return { role: 'photo', name: f.name, type: f.type, size: f.size, w: f.w || 0, h: f.h || 0, buf: buf }; }); })).then(function (list) {
       held = { v: 1, receipt: U.receipt(), svc: sid, pack: pk, style: svcOf(sid).styles[0][0], req: $('oReq').value.trim().slice(0, 2000), files: list, at: Date.now() };
       go(held, v, 'form');
     });
@@ -173,7 +240,9 @@
   var sent = null, meta = null;
   try { sent = JSON.parse(U.ls('sj:sent') || 'null'); } catch (e) {}
   try { meta = JSON.parse(U.ls('sj:pend') || 'null'); } catch (e) {}
+  S.get('res').then(function (x) { if (x && Date.now() - (x.at || 0) > 7 * DAY) S.del('res'); }).catch(function () {});
   S.get('pending').then(function (pend) {
+    if (pend && Date.now() - (pend.at || 0) > 7 * DAY) { S.del('pending'); pend = null; }
     var fresh = pend && pend.files && pend.files.length && Date.now() - (pend.at || 0) < 3 * DAY ? pend : null;
     var old = sent && sent.no && Date.now() - (sent.at || 0) < 7 * DAY && (!no || sent.no === no) && (!fresh || (sent.at || 0) > fresh.at) ? sent : null;
     if (old) return done(old);

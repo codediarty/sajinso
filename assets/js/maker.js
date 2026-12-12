@@ -129,7 +129,7 @@
     payBtn.disabled = true; payBtn.textContent = '사진을 보관하고 결제로 이동해요';
     Promise.all(files.map(function (f) {
       var b = f.blob;
-      return (b && b.arrayBuffer ? b.arrayBuffer() : new Response(b).arrayBuffer()).then(function (buf) { return { role: 'photo', name: f.name, type: f.type, size: f.size, buf: buf }; });
+      return (b && b.arrayBuffer ? b.arrayBuffer() : new Response(b).arrayBuffer()).then(function (buf) { return { role: 'photo', name: f.name, type: f.type, size: f.size, w: f.w || 0, h: f.h || 0, buf: buf }; });
     })).then(function (list) {
       var pend = { v: 1, receipt: U.receipt(), svc: sid, pack: pack(), style: st, price: p, req: req.value.trim().slice(0, 2000), files: list, at: Date.now(), page: location.pathname };
       U.ls('sj:pend', JSON.stringify({ receipt: pend.receipt, svc: sid, pack: pend.pack, style: st, req: pend.req, n: list.length, at: pend.at }));

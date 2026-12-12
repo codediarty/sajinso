@@ -387,3 +387,16 @@ textarea:focus,input:not([type]):focus,select:focus{outline:none;border-color:va
   .sticky-cta.hide{transform:translateY(140%);opacity:0;pointer-events:none}
   body.has-sticky{padding-bottom:84px}
 }
+
+/* 자동 완성 결과 (접수 화면) */
+.res{margin:26px 0 30px}
+.res-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px;list-style:none;margin:0;padding:0}
+.res-grid li{background:#fff;padding:10px 10px 14px;box-shadow:var(--print);text-align:center}
+.res-grid img{display:block;width:100%;height:auto;margin:0 0 12px;background:var(--paper)}
+.res-grid .btn{width:100%;justify-content:center}
+.res-act{margin:18px 0 6px}
+.redo{margin:26px 0 0;padding:20px 22px;border:1px solid var(--line);border-radius:16px;background:#fff}
+.redo h2{margin:0 0 6px;font-size:18px}
+.redo textarea{display:block;width:100%;margin:10px 0 12px;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;font:inherit;font-size:15px;resize:vertical}
+.redo textarea:focus{outline:none;border-color:var(--ink)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

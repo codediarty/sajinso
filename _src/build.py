@@ -513,7 +513,14 @@ def order_page():
 <div id="oAsk" hidden><label for="oAskNo">주문번호</label><div class="ask"><input id="oAskNo" inputmode="numeric" autocomplete="off" placeholder="결제 완료 화면, 주문 확인 메일의 번호"><button class="btn btn-ink" type="button" id="oAskSend">접수하기</button></div>
 <p class="fine">아직 결제하지 않았다면 <button class="linkish" type="button" id="oAskNew">처음부터 다시 하기</button></p></div>
 </div>
-<div id="oDone" hidden tabindex="-1"><h1 id="oDoneH">접수됐어요</h1><p id="oDoneT"></p><dl class="sum" id="oDoneSum"></dl><ol class="tl" id="oTl"></ol>
+<div id="oDone" hidden tabindex="-1"><h1 id="oDoneH">접수됐어요</h1><p id="oDoneT"></p>
+<div class="res" id="oRes" hidden><ul class="res-grid" id="oResGrid"></ul>
+<p class="res-act"><button class="btn btn-line" type="button" id="oSaveAll">사진 모두 저장</button></p>
+<p class="fine">휴대폰에서는 사진을 길게 눌러 사진 앱에 저장할 수도 있어요.</p>
+<div class="redo" id="oRedo" hidden><h2>마음에 들지 않으면 다시 만들기</h2><p class="fine" id="oRedoT"></p>
+<label class="sr" for="oNote">고칠 점</label><textarea id="oNote" rows="3" maxlength="500" placeholder="예) 조금 더 밝게, 아빠 표정을 더 자연스럽게"></textarea>
+<p class="err" id="oRedoErr" role="alert" hidden></p><button class="btn btn-ink" type="button" id="oRedoBtn">다시 만들기</button></div></div>
+<dl class="sum" id="oDoneSum"></dl><ol class="tl" id="oTl"></ol>
 <p style="margin-top:24px"><a class="btn btn-line" href="{u('/')}">사진소 처음으로</a></p></div>
 <form id="oForm" class="slip" hidden novalidate>
 <div class="slip-head"><h1>사진 접수</h1><p>결제를 마쳤는데 사진이 접수되지 않았다면, 여기서 주문번호와 사진을 보내 주세요. 다른 기기에서 결제한 경우에도 여기서 접수하면 돼요.</p></div>
