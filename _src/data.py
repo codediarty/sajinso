@@ -18,7 +18,7 @@ PETFLIX = 'https://petflix.skkc.co.kr'
 
 # 검색엔진 소유 확인
 NAVER_VERIFY = ''
-SITE_VERIFY = {}
+SITE_VERIFY = {'google5c61affa21dc3e04.html': 'google-site-verification: google5c61affa21dc3e04.html'}
 
 OPERATOR = {
     'name': '성균관컨설팅',
