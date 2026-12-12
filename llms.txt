@@ -1,0 +1,27 @@
+# 사진소 SAJINSO
+
+> 사진관에 가지 않아도, 특별한 한 장. 휴대폰 사진으로 만드는 온라인 사진관(운영 성균관컨설팅).
+
+사진을 올리고 메뉴, 분위기, 장수를 고른 뒤 결제하면 생성형 AI로 장면을 만들고 사람이 다듬어 이메일로 보내요. 결과물은 생성형 AI 이미지예요.
+
+## 메뉴
+- [신생아 사진](https://sajinso.skkc.co.kr/newborn/): 1장 19,900원, 3장 39,900원, 48시간 안에. 외출이 어려운 첫 달, 집에서 찍은 사진으로 남기는 신생아 화보
+- [50일 사진](https://sajinso.skkc.co.kr/baby50/): 1장 19,900원, 3장 39,900원, 48시간 안에. 처음 웃기 시작한 50일, 셀프 촬영보다 쉽게
+- [100일 사진](https://sajinso.skkc.co.kr/baby100/): 1장 29,900원, 3장 49,900원, 48시간 안에. 백일상 차리지 않아도, 한복 입은 백일사진 한 장
+- [돌사진](https://sajinso.skkc.co.kr/dol/): 1장 29,900원, 3장 49,900원, 48시간 안에. 돌상 차리지 않아도, 첫돌을 기념하는 한 장
+- [가족사진](https://sajinso.skkc.co.kr/family/): 1장 39,900원, 3장 59,900원, 48시간 안에. 다 같이 모이지 않아도, 가족사진은 남길 수 있어요
+- [대가족사진](https://sajinso.skkc.co.kr/extended-family/): 1장 59,900원, 3장 89,900원, 48시간 안에. 할머니 할아버지부터 손주까지, 3대가 한 장에
+- [증명사진](https://sajinso.skkc.co.kr/id-photo/): 1장 9,900원, 3장 24,900원, 24시간 안에. 셀카 한 장으로, 이력서에 바로 쓰는 증명사진
+- [프로필 사진](https://sajinso.skkc.co.kr/profile/): 1장 19,900원, 3장 39,900원, 48시간 안에. 스튜디오 예약 없이, 일하는 얼굴을 위한 프로필 한 장
+- [커플사진](https://sajinso.skkc.co.kr/couple/): 1장 29,900원, 3장 49,900원, 48시간 안에. 셀카 말고, 둘이 제대로 나온 사진 한 장
+- [웨딩사진](https://sajinso.skkc.co.kr/wedding/): 1장 49,900원, 3장 79,900원, 48시간 안에. 스튜디오 촬영 없이, 청첩장에 넣을 웨딩사진
+- [사진 보정](https://sajinso.skkc.co.kr/retouch/): 1장 9,900원, 3장 24,900원, 24시간 안에. 거의 다 좋은데 아쉬운 그 사진, 자연스럽게
+- [사진 복원](https://sajinso.skkc.co.kr/restore/): 1장 29,900원, 3장 49,900원, 48시간 안에. 빛바랜 앨범 속 사진을, 다시 선명하게
+
+## 안내
+- [메뉴와 가격](https://sajinso.skkc.co.kr/menu/)
+- [이용안내](https://sajinso.skkc.co.kr/guide/)
+- [자주 묻는 질문](https://sajinso.skkc.co.kr/faq/)
+- [환불 정책](https://sajinso.skkc.co.kr/refund/)
+- 문의: contact@skkc.co.kr
+- 반려동물 사진: [펫플릭스](https://petflix.skkc.co.kr/)
