@@ -34,8 +34,9 @@
   function status(h) {
     clearTimeout(timer);
     var st = h.st, act = $('cAct');
-    act.hidden = st !== 'check';
+    act.hidden = st !== 'check' && st !== 'off';
     if (st === 'check') return say('');
+    if (st === 'off') return say('지금은 자동 제작을 꺼 두어서 승인해도 고객에게 보내지 않아요. 직접 만들 주문이면 보류를 눌러 주세요.', true);
     if (st === 'approved') {
       say(h.online ? '승인했어요. PC가 고객에게 보내고 있어요. 1분쯤 걸려요.' : '승인했어요. 지금은 PC가 꺼져 있어요. PC에서 자동제작을 켜면 바로 고객에게 전달돼요.');
       timer = setTimeout(function () { api('peek').then(function (x) { if (x && x.ok) status(x); }); }, 6000);

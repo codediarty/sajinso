@@ -205,7 +205,7 @@
     $('oMsg').textContent = '사진 ' + (pend.files || []).length + '장을 올리고 있어요. 창을 닫지 말고 잠시만 기다려 주세요.';
     $('oMsg').hidden = false; $('oBarBox').hidden = false;
     var bytes = (pend.files || []).reduce(function (n, f) { return n + (f.size || 0); }, 0), stop = progress(bytes * 1.35 + 4e7);
-    var stage = setTimeout(function () {
+    var stage = !C.auto ? 0 : setTimeout(function () {   // 자동 제작을 켰을 때만 '만들고 있어요' 안내
       $('oWorkH').textContent = '사진을 만들고 있어요';
       $('oMsg').textContent = '사진이 잘 올라갔어요. 결제가 확인되면 보내 주신 얼굴 그대로 사진을 만들어요. 보통 1~3분 걸리니 창을 닫지 말고 기다려 주세요. 사람이 만드는 메뉴라면 바로 접수 화면으로 넘어가요.';
     }, Math.min(25000, 3000 + bytes / 400));

@@ -653,7 +653,7 @@ def statics():
         os.makedirs(os.path.join(OUT, 'assets', d), exist_ok=True)
         for f in os.listdir(os.path.join(ROOT, 'static', d)):
             shutil.copy(os.path.join(ROOT, 'static', d, f), os.path.join(OUT, 'assets', d, f))
-    cfg = {'base': BASE, 'api': API, 'shop': SHOP, 'contact': OPERATOR['email'], 'maxBytes': 20 * 1024 * 1024,
+    cfg = {'base': BASE, 'api': API, 'shop': SHOP, 'auto': AUTO, 'contact': OPERATOR['email'], 'maxBytes': 20 * 1024 * 1024,
            'tiers': {str(k): v for k, v in TIERS.items()},
            'services': {s['id']: {'name': s['name'], 'cat': s['cat'], 'p1': s['price1'], 'p3': s['price3'], 'h1': s['hours'], 'h3': s['hours3'],
                                   'photo': list(s['photo']), 'styles': [list(x) for x in s['styles']], 'chips': s['chips'], 'url': svc_url(s), 'ph': s['ph'],
