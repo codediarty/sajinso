@@ -43,6 +43,7 @@
       var io = new IntersectionObserver(function (es) {
         es.forEach(function (en) { seen[en.target === make ? 'make' : 'hero'] = en.isIntersecting; });
         sticky.classList.toggle('hide', seen.make || seen.hero);
+        document.body.classList.toggle('sticky-on', !(seen.make || seen.hero));   // 아래 단추가 보이는 동안 머리글 단추는 쉰다
       }, { threshold: 0 });
       if (make) io.observe(make);
       if (hero) io.observe(hero);

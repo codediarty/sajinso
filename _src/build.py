@@ -331,7 +331,7 @@ def home():
 
 <section class="sec" aria-labelledby="popT"><div class="wrap">
 <div class="sec-head"><h2 id="popT">많이 찾는 사진</h2><p>예시 사진은 사진소가 생성형 AI로 만든 이미지예요. 실제 사진은 보내 주신 사진의 얼굴 그대로 만들어요.</p></div>
-<ul class="cards">{cards}</ul>
+<ul class="cards four">{cards}</ul>
 </div></section>
 
 <section class="sec dark" id="menu" aria-labelledby="menuT"><div class="wrap">
@@ -441,7 +441,7 @@ def service(s):
 
 <section class="sec soft" aria-labelledby="rlT"><div class="wrap">
 <div class="sec-head"><h2 id="rlT">함께 많이 맡기는 사진</h2></div>
-<ul class="cards">{rel}</ul>
+<ul class="cards four">{rel}</ul>
 </div></section>
 {band(f'{s["name"]}, 오늘 맡기면 {"내일" if s["hours"] <= 24 else "이틀 안에"} 받아요', f'1장 {won(s["price1"])}, 3장 {won(s["price3"])}. 결제를 마치면 올려 둔 사진이 바로 접수돼요.')}'''
     write(f'/{sid}/', head(m) + header(sid) + body + footer(('maker.js',), sticky=True))
@@ -455,18 +455,18 @@ def page_head(h1, p):
 def menu_page():
     rows = ''
     for cid, cname in CATS:
-        rows += f'<tr class="cat" id="{cid}"><th colspan="4" scope="colgroup">{E(cname)}</th></tr>'
+        rows += f'<tr class="cat" id="{cid}" role="row"><th colspan="4" scope="colgroup" role="columnheader">{E(cname)}</th></tr>'
         for s in SERVICES:
             if s['cat'] == cid:
-                rows += (f'<tr><th scope="row"><a href="{svc_url(s)}">{E(s["name"])}</a><small>{E(s["styles"][0][1])}, {E(s["styles"][1][1])}, {E(s["styles"][2][1])}</small></th>'
-                         f'<td>{won(s["price1"])}</td><td>{won(s["price3"])}</td><td>{hrs(s["hours"])} / {hrs(s["hours3"])}</td></tr>')
+                rows += (f'<tr role="row"><th scope="row" role="rowheader"><a href="{svc_url(s)}">{E(s["name"])}</a><small>{E(s["styles"][0][1])}, {E(s["styles"][1][1])}, {E(s["styles"][2][1])}</small></th>'
+                         f'<td role="cell" data-l="1장">{won(s["price1"])}</td><td role="cell" data-l="3장">{won(s["price3"])}</td><td role="cell" data-l="받는 때">{hrs(s["hours"])} / {hrs(s["hours3"])}</td></tr>')
     items = [{'@type': 'ListItem', 'position': i + 1, 'item': {'@type': 'Service', 'name': s['name'], 'url': au('/' + s['id'] + '/'), 'offers': offers(s)}} for i, s in enumerate(SERVICES)]
     m = {'path': '/menu/', 'title': '사진소 메뉴와 가격 | 백일사진, 가족사진, 증명사진 가격 | 사진소',
          'desc': '사진소 12가지 메뉴와 가격이에요. 증명사진, 사진 보정 9,900원, 신생아·50일·프로필 19,900원, 100일·돌·커플·복원 29,900원, 가족사진 39,900원. 3장은 한 장씩보다 저렴해요.',
          'og': 'menu', 'ld': [{'@type': 'ItemList', 'name': '사진소 메뉴와 가격', 'itemListElement': items}, crumb_ld([('사진소', '/'), ('메뉴와 가격', '/menu/')])]}
     body = page_head('메뉴와 가격', '사람 수, 사진 수와 관계없이 메뉴와 장수로만 정해요. 구독 없이 한 번만 결제하고, 모든 메뉴에 무료 수정 1회가 들어 있어요.') + f'''
 <section class="sec" style="padding-top:20px"><div class="wrap">
-<div class="table-scroll"><table class="menu-table"><thead><tr><th scope="col">메뉴</th><th scope="col">1장</th><th scope="col">3장</th><th scope="col">받는 때(1장 / 3장)</th></tr></thead><tbody>{rows}</tbody></table></div>
+<div class="table-scroll"><table class="menu-table" role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">메뉴</th><th scope="col" role="columnheader">1장</th><th scope="col" role="columnheader">3장</th><th scope="col" role="columnheader">받는 때(1장 / 3장)</th></tr></thead><tbody role="rowgroup">{rows}</tbody></table></div>
 <p class="fine" style="margin-top:14px">받는 때는 결제 확인 후 시간이에요. 가상계좌는 입금이 확인된 때부터 세요. 결과물은 긴 변 4,000px 안팎의 고해상도 JPG이고, 파일 정보에 생성형 AI 이미지 표시가 들어가요.</p>
 </div></section>
 <section class="sec dark" aria-labelledby="bT"><div class="wrap"><div class="sec-head"><h2 id="bT">한눈에 보는 메뉴판</h2></div>{board()}</div></section>
