@@ -48,9 +48,9 @@
         if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v);
       } catch (e) { return null; }
     },
-    /* 사진 줄이기: 긴 변 2400px JPEG. 읽을 수 없는 형식(HEIC 등)은 원본 그대로 */
+    /* 사진 줄이기: 긴 변 3000px JPEG. 읽을 수 없는 형식(HEIC 등)은 원본 그대로 */
     prep: function (file) {
-      var MAX = 2400;
+      var MAX = 3000;
       function keep() { return Promise.resolve({ blob: file, name: file.name || 'photo', type: file.type || 'application/octet-stream', size: file.size, w: 0, h: 0, raw: true }); }
       if (!window.createImageBitmap) return keep();
       return createImageBitmap(file, { imageOrientation: 'from-image' }).catch(function () { return createImageBitmap(file); }).then(function (bmp) {

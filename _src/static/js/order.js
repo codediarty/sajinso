@@ -68,18 +68,46 @@
       rec.redo = r.redo; rec.missing = r.missing; rec.imgs = r.imgs.map(b64blob);
       S.set('res', { no: orderNo, receipt: pend.receipt, imgs: rec.imgs, at: Date.now() }).catch(function () {});
       U.ls('sj:sent', JSON.stringify(strip(rec)));
-    } else { U.ls('sj:sent', JSON.stringify(rec)); S.del('pending'); }
+    } else { if (r.status === 'making' || r.status === 'check') rec.pc = 1; U.ls('sj:sent', JSON.stringify(rec)); if (!rec.pc) S.del('pending'); }
     done(rec);
   }
   function strip(rec) { var o = {}; for (var k in rec) if (k !== 'imgs') o[k] = rec[k]; return o; }
-  function b64blob(b) { var s = atob(b), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return new Blob([a], { type: 'image/jpeg' }); }
+  function b64blob(b, type) { var s = atob(b), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return new Blob([a], { type: typeof type === 'string' && type ? type : 'image/jpeg' }); }
+  function api(d) {
+    return fetch(C.api, { method: 'POST', body: JSON.stringify(d) }).then(function (r) { return r.text(); }).then(function (t) { try { return JSON.parse(t); } catch (e) { return { raw: String(t || '').trim() }; } });
+  }
+  /* 자동 제작 PC가 만든 사진: 접수 서버에서 한 장씩 받아 온다(서버에는 6시간만 있고, 메일 첨부로도 간다) */
+  function pull(rec) {
+    return api({ kind: 'sj', action: 'fetch', receipt: rec.receipt, orderNo: rec.no }).then(function (h) {
+      if (!h || h.st !== 'done') return null;
+      rec.redo = h.redo || 0; rec.missing = h.missing || 0; rec.ver = h.ver || ''; rec.rx = h.rx || 0;
+      var list = [], chain = Promise.resolve();
+      for (var i = 0; i < (h.n || 0); i++) (function (i) {
+        chain = chain.then(function () { return api({ kind: 'sj', action: 'fetch', receipt: rec.receipt, orderNo: rec.no, i: i }); }).then(function (x) { if (x && x.img) list.push(b64blob(x.img, x.type)); });
+      })(i);
+      return chain.then(function () { return list; });
+    }).catch(function () { return null; });
+  }
+  function load(rec) {
+    var mail = '같은 사진을 결제하신 이메일로도 보냈어요(첨부 파일).';
+    (rec.pc ? pull(rec) : Promise.resolve(null)).then(function (list) {
+      if (list && list.length) { S.set('res', { no: rec.no, receipt: rec.receipt, imgs: list, at: Date.now(), ver: rec.ver || '' }).catch(function () {}); U.ls('sj:sent', JSON.stringify(strip(rec))); return list; }
+      return S.get('res').then(function (x) { return x && x.no === rec.no && x.imgs && x.imgs.length && (!rec.ver || !x.ver || x.ver === rec.ver) ? x.imgs : null; }, function () { return null; });
+    }).then(function (list) {
+      if (cur !== rec) return;
+      if (list && list.length) {
+        rec.imgs = list; gallery(rec);
+        $('oDoneT').textContent = '아래에서 바로 저장하세요. ' + mail + (rec.missing ? ' 나머지 ' + rec.missing + '장은 담당자가 직접 만들어 메일로 보내 드려요.' : '') + (rec.rx ? ' 요청하신 다시 만들기는 담당자가 직접 고쳐 메일로 보내 드릴게요.' : '');
+      } else $('oDoneT').textContent = '완성된 사진을 결제하신 이메일로 보냈어요(첨부 파일). 메일이 보이지 않으면 스팸함도 확인해 주세요.';
+    });
+  }
   var urls = [];
   function gallery(rec) {
     urls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} }); urls = [];
     var base = '사진소_' + svcOf(rec.svc).name.replace(/\s+/g, '');
     $('oResGrid').innerHTML = (rec.imgs || []).map(function (b, i) {
       var u = URL.createObjectURL(b); urls.push(u);
-      return '<li><img src="' + u + '" alt="완성 사진 ' + (i + 1) + '"><a class="btn btn-ink" href="' + u + '" download="' + base + '_' + (i + 1) + '.jpg">' + (rec.imgs.length > 1 ? (i + 1) + '번 ' : '') + '사진 저장</a></li>';
+      return '<li><img src="' + u + '" alt="완성 사진 ' + (i + 1) + '"><a class="btn btn-ink" href="' + u + '" download="' + base + '_' + (i + 1) + (b.type === 'image/png' ? '.png' : '.jpg') + '">' + (rec.imgs.length > 1 ? (i + 1) + '번 ' : '') + '사진 저장</a></li>';
     }).join('');
     $('oSaveAll').hidden = (rec.imgs || []).length < 2;
     $('oRes').hidden = !(rec.imgs || []).length;
@@ -101,6 +129,7 @@
         return post(JSON.stringify({ v: 1, kind: 'sj', action: 'redo', receipt: rec.receipt, orderNo: rec.no, req: pend.req || '', note: $('oNote').value.trim().slice(0, 500), files: fl }), true);
       }).then(function (r) {
         btn.disabled = false; btn.textContent = '다시 만들기';
+        if (r.status === 'ok:making' || r.status === 'dup:making') { rec.status = 'making'; rec.pc = 1; rec.imgs = null; U.ls('sj:sent', JSON.stringify(strip(rec))); done(rec); return; }
         if (r.status === 'done') {
           rec.imgs = r.imgs.map(b64blob); rec.redo = r.redo; rec.missing = r.missing;
           S.set('res', { no: rec.no, receipt: rec.receipt, imgs: rec.imgs, at: Date.now() }).catch(function () {});
@@ -111,6 +140,7 @@
           : r.status === 'expired' ? '다시 만들 수 있는 기간(받은 뒤 7일)이 지났어요. 메일로 문의해 주세요.'
           : r.status === 'redo-manual' ? '이번에는 자동으로 만들지 못해 담당자에게 넘겼어요. 고칠 점을 반영해 메일로 보내 드릴게요.'
           : r.status === 'unconfirmed' ? '응답이 늦어지고 있어요. 완성되면 메일로 보내 드려요.'
+          : r.status === 'off' ? '지금은 자동으로 다시 만들 수 없어요. 받은 메일에 답장으로 고칠 점을 적어 주시면 사람이 직접 고쳐 드려요.'
           : '지금은 다시 만들지 못했어요. 잠시 뒤 다시 눌러 주세요. 계속 안 되면 받은 메일에 답장해 주세요.';
         er.hidden = false;
       });
@@ -120,14 +150,18 @@
 
   function done(rec) {
     show('oDone'); cur = rec; $('oRes').hidden = true;
-    var st = rec.status, wait = st === 'waiting' || st === 'queued' || st === 'unconfirmed' || st === 'making', h, t, tl, when = hoursOf(rec) + '시간 안에';
+    var st = rec.status, wait = st === 'waiting' || st === 'queued' || st === 'unconfirmed' || st === 'making' || st === 'check', h, t, tl, when = hoursOf(rec) + '시간 안에';
     if (st === 'done') {
       h = '사진이 완성됐어요';
       t = (rec.imgs && rec.imgs.length ? '보내 주신 얼굴 그대로 만들었어요. 아래에서 저장하세요. 같은 사진을 결제하신 이메일로도 보냈어요(첨부 파일).' : '완성된 사진을 결제하신 이메일로 보냈어요(첨부 파일). 메일이 보이지 않으면 스팸함도 확인해 주세요.')
         + (rec.missing ? ' 나머지 ' + rec.missing + '장은 사람이 직접 만들어 ' + when + ' 메일로 보내 드려요.' : '');
       tl = [['결제 완료', '', 1], ['사진 접수', '', 1], ['자동 제작', '보내 주신 얼굴을 그대로 두고 장면을 만들었어요.', 1], ['받기', '이 화면에서 저장하고, 메일로도 받아요. 결과물은 생성형 AI로 만든 이미지예요.', 1]];
+      if (rec.pc) { tl[2] = ['만들기', '보내 주신 사진의 얼굴과 모습은 그대로 두고 다듬었어요.', 1]; tl[3] = ['받기', '이 화면에서 저장하고, 메일로도 받아요.', 1]; if (!(rec.imgs && rec.imgs.length)) t = '완성된 사진을 불러오고 있어요. 잠시만 기다려 주세요.'; }
       if (rec.imgs && rec.imgs.length) gallery(rec);
-      else S.get('res').then(function (x) { if (x && x.no === rec.no && x.imgs && x.imgs.length && cur === rec) { rec.imgs = x.imgs; $('oDoneT').textContent = '보내 주신 얼굴 그대로 만들었어요. 아래에서 저장하세요. 같은 사진을 결제하신 이메일로도 보냈어요(첨부 파일).'; gallery(rec); } }).catch(function () {});
+      else load(rec);
+    } else if (st === 'check') {
+      h = '담당자가 마지막으로 확인하고 있어요'; t = '사진은 만들어졌어요. 담당자가 원본과 나란히 놓고 확인한 뒤 이 화면과 결제하신 이메일로 보내 드려요. 창을 닫아도 메일로 받을 수 있어요.';
+      tl = [['결제 완료', '', 1], ['사진 접수', '', 1], ['만들기', '얼굴과 모습은 그대로 두고 배경과 빛을 다듬었어요.', 1], ['담당자 확인', '늦어도 ' + when + ' 보내 드려요.', 2], ['받기', '', 0]];
     } else if (st === 'unconfirmed' || st === 'making') {
       h = '사진을 만들고 있어요'; t = '보내 주신 사진은 접수됐어요. 완성되면 이 화면과 결제하신 이메일로 보내 드려요. 창을 닫아도 메일로 받을 수 있어요.';
       tl = [['결제 완료', '', 1], ['사진 접수', '', 1], ['자동 제작', '보통 1~3분 걸려요.', 2], ['받기', '', 0]];
@@ -151,12 +185,12 @@
     if (wait && rec.no) {
       var n = 0;
       poll = setInterval(function () {
-        if (++n > 40) { clearInterval(poll); return; }
+        if (++n > 240) { clearInterval(poll); return; }
         fetch(C.api + '?s=' + encodeURIComponent(rec.no) + '&r=' + encodeURIComponent(rec.receipt)).then(function (r) { return r.text(); }).then(function (x) {
           var m = /^st:(\w+)/.exec(String(x || ''));
-          if (m && m[1] !== rec.status && (m[1] === 'sent' || m[1] === 'manual' || m[1] === 'done')) { rec.status = m[1]; U.ls('sj:sent', JSON.stringify(strip(rec))); done(rec); }
+          if (m && m[1] !== rec.status && (m[1] === 'sent' || m[1] === 'manual' || m[1] === 'done' || m[1] === 'check')) { if (m[1] === 'check' || rec.status === 'making' || rec.status === 'check') rec.pc = 1; rec.status = m[1]; U.ls('sj:sent', JSON.stringify(strip(rec))); done(rec); }
         }).catch(function () {});
-      }, st === 'unconfirmed' || st === 'making' ? 10000 : 20000);
+      }, st === 'making' ? 5000 : st === 'unconfirmed' ? 10000 : st === 'check' ? 30000 : 20000);
     }
   }
 

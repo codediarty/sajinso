@@ -1,6 +1,7 @@
 User-agent: *
 Allow: /
 Disallow: /order/
+Disallow: /check/
 Disallow: /_src/
 
 Sitemap: https://sajinso.skkc.co.kr/sitemap.xml
