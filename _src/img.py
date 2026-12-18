@@ -122,8 +122,9 @@ def examples():
         webp(old, f'cmp/restore-b-{wpx}.webp', wpx, wpx * 5 // 4, 80)
         webp(rs, f'cmp/restore-a-{wpx}.webp', wpx, wpx * 5 // 4, 82)
     made['restore-old'] = old
-    src = {'newborn': afters['newborn'], 'baby50': afters['baby50'], 'dol': afters['dol'], 'extfamily': afters['extfamily'],
-           'wedding': afters['wedding'], 'restore': rs, 'baby100': afters['baby100'], 'family': afters['family'],
+    # 신생아, 50일, 돌, 대가족, 웨딩의 대표 예시는 따로 만든 한 장짜리 원본(s-*.png)을 쓴다. 첫 화면 장면(flat)에는 전후 세트의 사진이 들어간다
+    src = {'newborn': load('s-newborn'), 'baby50': load('s-baby50'), 'dol': load('s-dol'), 'extfamily': load('s-extfamily'),
+           'wedding': load('s-wedding'), 'restore': rs, 'baby100': afters['baby100'], 'family': afters['family'],
            'id': afters['id'], 'profile': afters['profile'], 'couple': afters['couple'], 'retouch': afters['retouch']}
     cy = {'baby100': 0.35, 'family': 0.45, 'id': 0.3, 'profile': 0.3, 'couple': 0.35, 'retouch': 0.35, 'newborn': 0.4, 'baby50': 0.35, 'dol': 0.3, 'extfamily': 0.4, 'wedding': 0.3}
     for k, im in src.items():
@@ -132,6 +133,11 @@ def examples():
             webp(im, f'ex/{k}-{wpx}.webp', wpx, wpx * 5 // 4, 80)
         webp(crop_ratio(im, 1, 1, 0.5, 0.3), f'ex/{k}-sq-160.webp', 160, 160, 76)
         made[k] = im
+    # 아기 성장 사진 모음 화면: 그때 찍어 둔 사진과, 그 사진으로 만든 사진을 나란히 (같은 아기)
+    bb, aa = made['set-baby50']
+    for wpx in (360, 560):
+        webp(crop_ratio(bb, 4, 5, 0.5, 0.45), f'ex/baby50-then-{wpx}.webp', wpx, wpx * 5 // 4, 80)
+        webp(crop_ratio(aa, 4, 5, 0.5, 0.3), f'ex/baby50-now-{wpx}.webp', wpx, wpx * 5 // 4, 80)
     return made
 
 
@@ -286,11 +292,12 @@ def icons():
 if __name__ == '__main__':
     made = examples()
     icons()
-    og('home', '사진관에 가지 않아도,\n특별한 한 장', '100일·돌사진부터 가족사진, 증명·프로필, 웨딩, 보정·복원까지', made['flat-family'])
+    og('home', '사진관에 가지 않아도,\n특별한 한 장', '50일·100일·돌사진부터 가족사진, 증명·프로필, 웨딩, 보정·복원까지', made['flat-baby100'])
+    og('baby', '아기 성장 사진', '50일, 100일, 돌. 성장앨범 계약 없이 필요한 때에 한 장씩', made['flat-dol'])
     flat_of = {x[2]: 'flat-' + x[0] for x in SETS}
     for s in SERVICES:
         og(s['id'], s['h1'], s['sub'], made.get(flat_of.get(s['id'], ''), made[s['ex']]))
-    og('menu', '사진소 메뉴와 가격', '12가지 사진, 1장 9,900원부터', made['flat-baby100'])
+    og('menu', '사진소 메뉴와 가격', '12가지 사진, 1장 9,900원부터', made['flat-family'])
     og('guide', '사진, 이렇게 고르면 잘 나와요', '사진소 결과물이 잘 나오는 원본 사진 고르는 법', made['flat-profile'])
     og('faq', '사진소 자주 묻는 질문', '주문하기 전에 궁금한 것들을 모았어요', made['flat-couple'])
     shop(made)

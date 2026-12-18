@@ -5,7 +5,7 @@ import os, json, sys, json, hashlib, html, shutil
 from datetime import date
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from data import *  # noqa
-from pages import HOME_FAQ, FAQ_GROUPS, GUIDE_STEPS, GUIDE_TIPS
+from pages import HOME_FAQ, FAQ_GROUPS, GUIDE_STEPS, GUIDE_TIPS, BABY_VS, BABY_FAQ, BABY_TIPS
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'dist'))
@@ -126,6 +126,9 @@ def header(cur=''):
         items = ''.join(f'<li><a href="{svc_url(s)}"' + (' aria-current="page"' if s['id'] == cur else '') + f'><span>{E(s["name"])}</span><b>{won(s["price1"])}</b></a></li>'
                         for s in SERVICES if s['cat'] == cid)
         on = any(s['id'] == cur and s['cat'] == cid for s in SERVICES)
+        if cid == 'baby':   # 주력: 50일, 100일, 돌을 한곳에 모은 화면
+            items = f'<li class="all"><a href="{u("/baby/")}"' + (' aria-current="page"' if cur == 'baby' else '') + '><span>아기 성장 사진 한눈에</span><b>50일·100일·돌</b></a></li>' + items
+            on = on or cur == 'baby'
         groups.append(f'<div class="nav-grp{" on" if on else ""}"><button type="button" class="nav-btn" aria-expanded="false">{E(cname)}{I_DOWN}</button><ul class="nav-drop">{items}</ul></div>')
     guide = ' aria-current="page"' if cur == 'guide' else ''
     return f'''<body>
@@ -142,7 +145,8 @@ def header(cur=''):
 
 def footer(scripts=(), sticky=False, href='#make'):
     o = OPERATOR
-    cols = ''.join(f'<div><h2>{E(cname)}</h2><ul>' + ''.join(f'<li><a href="{svc_url(s)}">{E(s["name"])}</a></li>' for s in SERVICES if s['cat'] == cid) + '</ul></div>' for cid, cname in CATS)
+    hub = lambda cid: f'<li><a href="{u("/baby/")}">아기 성장 사진</a></li>' if cid == 'baby' else ''
+    cols = ''.join(f'<div><h2>{E(cname)}</h2><ul>' + hub(cid) + ''.join(f'<li><a href="{svc_url(s)}">{E(s["name"])}</a></li>' for s in SERVICES if s['cat'] == cid) + '</ul></div>' for cid, cname in CATS)
     js = ''.join(f'<script src="{asset("/assets/js/" + s)}" defer></script>\n' for s in ('config.js', 'store.js', 'site.js') + tuple(scripts))
     st = f'<a class="btn btn-ink btn-lg sticky-cta" href="{href}">내 사진 만들기</a>\n' if sticky else ''
     return f'''</main>
@@ -229,19 +233,42 @@ def compare(kind, ratio, before='보정 전', after='보정 후', alt_b='', alt_
 
 
 def card(s, sizes='(max-width:700px) 46vw, (max-width:1000px) 30vw, 270px'):
-    badge = '<span class="badge">많이 찾아요</span>' if s.get('best') else ''
+    badge = '<span class="badge">대표 메뉴</span>' if s['id'] in FLAGSHIP else '<span class="badge">많이 찾아요</span>' if s.get('best') else ''
     return (f'<li class="card">{badge}<a href="{svc_url(s)}"><figure class="print">{ex_img(s["ex"], ex_alt(s), sizes)}</figure>'
             f'<span class="card-name">{E(s["name"])}</span><span class="card-sub">{E(s["sub"])}</span><span class="card-price">1장 <b>{won(s["price1"])}</b></span></a></li>')
+
+
+REP = '<i class="rep">대표</i>'
 
 
 def board():
     """메뉴판: 사진관 벽에 걸린 가격표처럼"""
     cols = []
     for cid, cname in CATS:
-        rows = ''.join(f'<li><a href="{svc_url(s)}"><span class="nm">{E(s["name"])}</span><span class="dots" aria-hidden="true"></span>'
+        rows = ''.join(f'<li><a href="{svc_url(s)}"><span class="nm">{E(s["name"])}{REP if s["id"] in FLAGSHIP else ""}</span><span class="dots" aria-hidden="true"></span>'
                        f'<span class="pr">{won(s["price1"])}</span><span class="pr3">3장 {won(s["price3"])}</span></a></li>' for s in SERVICES if s['cat'] == cid)
         cols.append(f'<div class="board-col"><h3>{E(cname)}</h3><ul>{rows}</ul></div>')
     return f'<div class="board">{"".join(cols)}</div>'
+
+
+def grow(cur=''):
+    """주력 메뉴(50일, 100일, 돌). 실제로 시간 순서라 순서 목록으로 두고 선과 점으로 잇는다. cur: 지금 보고 있는 메뉴"""
+    sizes = '(max-width:700px) 30vw, (max-width:1000px) 30vw, 340px'
+    out = []
+    for sid in FLAGSHIP:
+        s = SERVICE[sid]
+        when, line = GROW[sid]
+        f = lambda w: u(f'/assets/img/ex/{s["ex"]}-{w}.webp')
+        img = (f'<img src="{f(560)}" srcset="{f(360)} 360w, {f(560)} 560w, {f(800)} 800w" sizes="{sizes}" width="560" height="700" '
+               f'alt="{E(ex_alt(s))}" loading="lazy" decoding="async">')
+        body = (f'<figure class="print">{img}</figure><div class="grow-body"><h3>{E(s["name"])}</h3><p class="grow-line">{E(line)}</p>'
+                f'<p class="grow-sty">{E(", ".join(n for _, n, _ in s["styles"]))}</p>'
+                f'<p class="grow-price">1장 <b>{won(s["price1"])}</b><span>3장 {won(s["price3"])}</span></p>')
+        if sid == cur:
+            out.append(f'<li class="grow-item here"><p class="grow-when">{E(when)}</p><div class="grow-link" aria-current="page">{body}<p class="grow-here">지금 보고 있는 사진</p></div></div></li>')
+        else:
+            out.append(f'<li class="grow-item"><p class="grow-when">{E(when)}</p><a class="grow-link" href="{svc_url(s)}">{body}</div></a></li>')
+    return '<ol class="grow">' + ''.join(out) + '</ol>'
 
 
 def faq_html(faq):
@@ -302,18 +329,18 @@ def facts(s):
 
 # ---------------------------------------------------------------- 첫 화면
 def home():
-    popular = ['baby100', 'dol', 'family', 'profile', 'id-photo', 'couple', 'wedding', 'restore']
+    popular = ['family', 'profile', 'id-photo', 'couple', 'wedding', 'newborn', 'extended-family', 'restore']   # 주력(50일, 100일, 돌)은 바로 위 묶음에서 따로 보여 준다
     cards = ''.join(card(SERVICE[k]) for k in popular)
     items = [{'@type': 'ListItem', 'position': i + 1, 'name': s['name'], 'url': au('/' + s['id'] + '/')} for i, s in enumerate(SERVICES)]
     ld = [{'@type': 'ItemList', 'name': '사진소 메뉴', 'itemListElement': items}, faq_ld(HOME_FAQ),
           {'@type': 'Service', '@id': au('/#service'), 'name': '사진소 온라인 사진관', 'serviceType': '사진 제작, 사진 합성, 사진 보정, 사진 복원', 'provider': {'@id': au('/#org')},
-           'areaServed': {'@type': 'Country', 'name': '대한민국'}, 'description': '휴대폰으로 찍은 사진을 받아 아기사진, 가족사진, 증명·프로필, 커플·웨딩사진으로 만들고 보정, 복원해 이메일로 보내는 온라인 사진관',
-           'image': au('/assets/img/flat/family-1080.webp'),
+           'areaServed': {'@type': 'Country', 'name': '대한민국'}, 'description': '휴대폰으로 찍은 사진을 받아 아기 50일·100일·돌사진, 가족사진, 증명·프로필, 커플·웨딩사진으로 만들고 보정, 복원해 이메일로 보내는 온라인 사진관',
+           'image': au('/assets/img/flat/baby100-1080.webp'),
            'offers': {'@type': 'AggregateOffer', 'priceCurrency': 'KRW', 'lowPrice': min(s['price1'] for s in SERVICES), 'highPrice': max(s['price3'] for s in SERVICES), 'offerCount': len(SERVICES) * 2}}]
     first = HOME_SETS[0]
-    m = {'path': '/', 'title': '사진소 SAJINSO | 온라인 사진관, AI 사진 제작·합성·보정',
-         'desc': '아기 50일·100일·돌사진부터 가족사진, 증명사진, 프로필, 커플·웨딩사진, 사진 보정·복원까지. 휴대폰 사진으로 사진소에서 간편하게 만들어 이틀 안에 이메일로 받아요. 1장 9,900원부터.',
-         'kw': '사진소, 온라인 사진관, AI 사진, 사진 합성, 사진 보정, 백일사진, 돌사진, 가족사진, 증명사진, 프로필 사진, 커플사진, 웨딩사진, 사진 복원',
+    m = {'path': '/', 'title': '사진소 SAJINSO | 50일·100일·돌사진, 가족사진 온라인 사진관',
+         'desc': '50일 사진, 100일 사진, 돌사진부터 가족사진, 증명사진, 프로필, 커플·웨딩사진, 사진 보정·복원까지. 휴대폰 사진으로 사진소에서 간편하게 만들어 이틀 안에 이메일로 받아요. 1장 9,900원부터.',
+         'kw': '사진소, 온라인 사진관, 50일 사진, 100일 사진, 백일사진, 돌사진, 아기 성장 사진, 셀프 백일사진, 셀프 돌사진, 가족사진, 증명사진, 프로필 사진, 커플사진, 웨딩사진, AI 사진, 사진 합성, 사진 보정, 사진 복원',
          'og': 'home', 'ogtitle': '사진소 | 사진관에 가지 않아도, 특별한 한 장', 'ld': ld,
          'preload': [(u(f'/assets/img/flat/{first}-800.webp'), f'{u(f"/assets/img/flat/{first}-560.webp")} 560w, {u(f"/assets/img/flat/{first}-800.webp")} 800w, {u(f"/assets/img/flat/{first}-1080.webp")} 1080w', SHOW_SIZES)]}
     body = f"""<section class="hero" aria-labelledby="h1"><div class="wrap hero-grid">
@@ -323,14 +350,20 @@ def home():
 </div>
 {show(HOME_SETS)}
 <div class="hero-body">
-<p class="lead">100일·돌사진, 가족사진, 증명·프로필, 커플·웨딩사진까지. 사진을 올리면 생성형 AI로 장면을 만들고 사람이 원본과 나란히 놓고 끝까지 다듬어 이메일로 보내 드려요.</p>
+<p class="lead">50일·100일·돌사진부터 가족사진, 증명·프로필, 커플·웨딩사진까지. 사진을 올리면 생성형 AI로 장면을 만들고 사람이 원본과 나란히 놓고 끝까지 다듬어 이메일로 보내 드려요.</p>
 <div class="cta-row"><a class="btn btn-ink btn-lg" href="#make">내 사진 만들기</a><a class="btn btn-line btn-lg" href="#menu">메뉴와 가격 보기</a></div>
 <ul class="facts"><li>1장 <b>9,900원</b>부터</li><li><b>48시간</b> 안에 이메일로</li><li>무료 수정 <b>{REVISIONS}회</b></li></ul>
 </div>
 </div></section>
 
+<section class="sec soft" aria-labelledby="growT"><div class="wrap">
+<div class="sec-head"><h2 id="growT">50일, 100일, 돌사진</h2><p>성장앨범을 계약하지 않아도, 필요한 때에 한 장씩 맡겨요. 한복과 백일상, 돌상은 준비하지 않아도 돼요.</p></div>
+{grow()}
+<p class="grow-more"><a class="btn btn-line" href="{u('/baby/')}">아기 성장 사진 한눈에 보기</a><span>50일, 100일이 지났어도 그때 찍어 둔 사진으로 만들 수 있어요.</span></p>
+</div></section>
+
 <section class="sec" aria-labelledby="popT"><div class="wrap">
-<div class="sec-head"><h2 id="popT">많이 찾는 사진</h2><p>예시 사진은 사진소가 생성형 AI로 만든 이미지예요. 실제 사진은 보내 주신 사진의 얼굴 그대로 만들어요.</p></div>
+<div class="sec-head"><h2 id="popT">가족사진, 프로필, 웨딩사진도</h2><p>예시 사진은 사진소가 생성형 AI로 만든 이미지예요. 실제 사진은 보내 주신 사진의 얼굴 그대로 만들어요.</p></div>
 <ul class="cards four">{cards}</ul>
 </div></section>
 
@@ -385,7 +418,8 @@ def service(s):
     pts = ''.join(f'<li><h3>{E(a)}</h3><p>{E(b)}</p></li>' for a, b in s['points'])
     sty = ''.join(f'<li><b>{E(n)}</b><span>{E(d)}</span></li>' for _, n, d in s['styles'])
     tips = ''.join(f'<li>{E(t)}</li>' for t in s['tips'])
-    rel = ''.join(card(SERVICE[r]) for r in s['related'][:4])
+    flag = sid in FLAGSHIP
+    rel = ''.join(card(SERVICE[r]) for r in (GROW_MORE if flag else s['related'][:4]))
     sibs = [x for x in SERVICES if x['cat'] == cat and x['id'] != sid]
     sib = ''.join(f'<a class="chip-link" href="{svc_url(x)}">{E(x["name"])} {won(x["price1"])}</a>' for x in sibs)
     unit = '사진 3장 보정' if sid == 'retouch' else '사진 3장 복원' if sid == 'restore' else '결과물 3장'
@@ -397,13 +431,19 @@ def service(s):
     service_ld = {'@type': 'Service', 'name': s['h1'], 'alternateName': s['kw'][:6], 'serviceType': s['name'], 'provider': {'@id': au('/#org')},
                   'areaServed': {'@type': 'Country', 'name': '대한민국'}, 'description': s['desc'], 'image': au(f'/assets/img/ex/{s["ex"]}-800.webp'), 'offers': offers(s)}
     m = {'path': f'/{sid}/', 'title': s['title'], 'desc': s['desc'], 'og': sid, 'ogtitle': f'{s["h1"]} | 사진소', 'kw': ', '.join(s['kw']),
-         'ld': [service_ld, faq_ld(s['faq']), crumb_ld([('사진소', '/'), (CAT[cat], f'/menu/#{cat}'), (s['name'], f'/{sid}/')])], 'preload': pre}
+         'ld': [service_ld, faq_ld(s['faq']), crumb_ld([('사진소', '/'), ('아기 성장 사진', '/baby/') if flag else (CAT[cat], f'/menu/#{cat}'), (s['name'], f'/{sid}/')])], 'preload': pre}
+    crumb2 = f'<a href="{u("/baby/")}">아기 성장 사진</a>' if flag else f'<a href="{u("/menu/")}#{cat}">{E(CAT[cat])}</a>'
+    grow_sec = f'''<section class="sec soft" aria-labelledby="grT"><div class="wrap">
+<div class="sec-head"><h2 id="grT">50일, 100일, 돌. 시기마다 이어서 남겨요</h2><p>이미 지나간 시기도 그 무렵에 찍어 둔 사진으로 만들 수 있어요. <a href="{u('/baby/')}">아기 성장 사진 한눈에 보기</a></p></div>
+{grow(sid)}
+</div></section>
+''' if flag else ''
     note = ''
     if sid == 'id-photo':
         note = '<p class="note">여권·신분증 제출용은 얼굴을 바꾸지 않고 배경과 밝기만 정리해요. 제출처마다 사진 기준이 달라, 접수 여부는 제출처 기준을 꼭 확인해 주세요.</p>'
     body = f'''<section class="hero" aria-labelledby="h1"><div class="wrap hero-grid">
 <div class="hero-head">
-<nav class="crumb" aria-label="현재 위치"><a href="{u('/')}">사진소</a><span>/</span><a href="{u('/menu/')}#{cat}">{E(CAT[cat])}</a><span>/</span>{E(s['name'])}</nav>
+<nav class="crumb" aria-label="현재 위치"><a href="{u('/')}">사진소</a><span>/</span>{crumb2}<span>/</span>{E(s['name'])}</nav>
 <h1 id="h1">{E(s['h1'])}</h1>
 <p class="sub">{E(s['sub'])}</p>
 </div>
@@ -439,7 +479,7 @@ def service(s):
 <div><div class="sec-head"><h2 id="fqT">{E(s['name'])}, 자주 묻는 질문</h2></div>{faq_html(s['faq'])}</div>
 </div></section>
 
-<section class="sec soft" aria-labelledby="rlT"><div class="wrap">
+{grow_sec}<section class="sec{'' if flag else ' soft'}" aria-labelledby="rlT"><div class="wrap">
 <div class="sec-head"><h2 id="rlT">함께 많이 맡기는 사진</h2></div>
 <ul class="cards four">{rel}</ul>
 </div></section>
@@ -455,10 +495,11 @@ def page_head(h1, p):
 def menu_page():
     rows = ''
     for cid, cname in CATS:
-        rows += f'<tr class="cat" id="{cid}" role="row"><th colspan="4" scope="colgroup" role="columnheader">{E(cname)}</th></tr>'
+        more = f'<a class="cat-link" href="{u("/baby/")}">50일·100일·돌 한눈에 보기</a>' if cid == 'baby' else ''
+        rows += f'<tr class="cat" id="{cid}" role="row"><th colspan="4" scope="colgroup" role="columnheader">{E(cname)}{more}</th></tr>'
         for s in SERVICES:
             if s['cat'] == cid:
-                rows += (f'<tr role="row"><th scope="row" role="rowheader"><a href="{svc_url(s)}">{E(s["name"])}</a><small>{E(s["styles"][0][1])}, {E(s["styles"][1][1])}, {E(s["styles"][2][1])}</small></th>'
+                rows += (f'<tr role="row"><th scope="row" role="rowheader"><a href="{svc_url(s)}">{E(s["name"])}</a>{REP if s["id"] in FLAGSHIP else ""}<small>{E(s["styles"][0][1])}, {E(s["styles"][1][1])}, {E(s["styles"][2][1])}</small></th>'
                          f'<td role="cell" data-l="1장">{won(s["price1"])}</td><td role="cell" data-l="3장">{won(s["price3"])}</td><td role="cell" data-l="받는 때">{hrs(s["hours"])} / {hrs(s["hours3"])}</td></tr>')
     items = [{'@type': 'ListItem', 'position': i + 1, 'item': {'@type': 'Service', 'name': s['name'], 'url': au('/' + s['id'] + '/'), 'offers': offers(s)}} for i, s in enumerate(SERVICES)]
     m = {'path': '/menu/', 'title': '사진소 메뉴와 가격 | 백일사진, 가족사진, 증명사진 가격 | 사진소',
@@ -472,6 +513,85 @@ def menu_page():
 <section class="sec dark" aria-labelledby="bT"><div class="wrap"><div class="sec-head"><h2 id="bT">한눈에 보는 메뉴판</h2></div>{board()}</div></section>
 {band('메뉴를 골랐다면, 바로 맡겨요', '사진을 올리고 결제하면 접수가 끝나요.', u('/#make'))}'''
     write('/menu/', head(m) + header('menu') + body + footer(sticky=True, href=u('/#make')))
+
+
+def baby_page():
+    """주력 모음 화면: 아기 성장 사진(50일, 100일, 돌)"""
+    trio = [SERVICE[k] for k in FLAGSHIP]
+    low = min(x['price1'] for x in trio)
+    first = FLAGSHIP[0]
+    vs = ''.join(f'<tr role="row"><th scope="row" role="rowheader">{E(a)}</th><td role="cell" data-l="스튜디오 성장앨범">{E(b)}</td><td role="cell" data-l="셀프 촬영">{E(c)}</td>'
+                 f'<td role="cell" class="me" data-l="사진소">{E(d)}</td></tr>' for a, b, c, d in BABY_VS)
+    rows = ''.join(f'<tr role="row"><th scope="row" role="rowheader"><a href="{svc_url(x)}">{E(x["name"])}</a>{REP if x["id"] in FLAGSHIP else ""}<small>{E(", ".join(n for _, n, _ in x["styles"]))}</small></th>'
+                   f'<td role="cell" data-l="1장">{won(x["price1"])}</td><td role="cell" data-l="3장">{won(x["price3"])}</td><td role="cell" data-l="받는 때">{hrs(x["hours"])} / {hrs(x["hours3"])}</td></tr>'
+                   for x in trio + [x for x in SERVICES if x['cat'] == 'baby' and x['id'] not in FLAGSHIP])   # 주력 세 가지 먼저, 신생아는 끝에
+    tips = ''.join(f'<li>{E(t)}</li>' for t in BABY_TIPS)
+    rel = ''.join(card(SERVICE[r]) for r in GROW_MORE)
+    kw = ['아기 성장 사진', '성장앨범', '50일 사진', '100일 사진', '백일사진', '돌사진', '셀프 백일사진', '셀프 돌사진', '아기 사진 촬영', '아기 사진 합성']
+    items = [{'@type': 'ListItem', 'position': i + 1, 'item': {'@type': 'Service', 'name': x['name'], 'url': au('/' + x['id'] + '/'), 'offers': offers(x)}} for i, x in enumerate(trio)]
+    pic = lambda name, w: u(f'/assets/img/ex/baby50-{name}-{w}.webp')
+    pair = lambda name, alt: (f'<img src="{pic(name, 360)}" srcset="{pic(name, 360)} 360w, {pic(name, 560)} 560w" sizes="(max-width:900px) 40vw, 230px" width="360" height="450" '
+                              f'alt="{E(alt)}" loading="lazy" decoding="async">')
+    m = {'path': '/baby/', 'title': '아기 성장 사진 | 50일·100일·돌사진, 성장앨범 대신 한 장씩 | 사진소',
+         'desc': f'50일 사진, 100일 사진(백일사진), 돌사진을 집에서 찍은 사진으로 만들어요. 성장앨범 계약, 한복 대여, 상차림 없이 필요한 시기에 한 장씩. 1장 {won(low)}부터, 48시간 안에 이메일로 보내 드려요.',
+         'kw': ', '.join(kw), 'og': 'baby', 'ogtitle': '아기 성장 사진: 50일, 100일, 돌 | 사진소',
+         'ld': [{'@type': 'ItemList', 'name': '아기 성장 사진', 'itemListElement': items}, faq_ld(BABY_FAQ), crumb_ld([('사진소', '/'), ('아기 성장 사진', '/baby/')])],
+         'preload': [(u(f'/assets/img/flat/{first}-800.webp'), f'{u(f"/assets/img/flat/{first}-560.webp")} 560w, {u(f"/assets/img/flat/{first}-800.webp")} 800w, {u(f"/assets/img/flat/{first}-1080.webp")} 1080w', SHOW_SIZES)]}
+    body = f"""<section class="hero" aria-labelledby="h1"><div class="wrap hero-grid">
+<div class="hero-head">
+<nav class="crumb" aria-label="현재 위치"><a href="{u('/')}">사진소</a><span>/</span>아기 성장 사진</nav>
+<h1 id="h1">아기 성장 사진</h1>
+<p class="sub">50일, 100일, 돌. 필요한 때에 한 장씩</p>
+</div>
+{show(FLAGSHIP)}
+<div class="hero-body">
+<p class="lead">성장앨범을 계약하지 않아도, 사진관을 예약하지 않아도 돼요. 집에서 찍은 아기 사진으로 50일 사진, 100일 사진, 돌사진을 만들어 이메일로 보내 드려요. 아기 얼굴과 표정은 원본 그대로 살려요.</p>
+<div class="cta-row"><a class="btn btn-ink btn-lg" href="#make">사진 올리고 맡기기</a><a class="btn btn-line btn-lg" href="#price">가격 보기</a></div>
+<ul class="facts"><li>1장 <b>{won(low)}</b>부터</li><li><b>48시간</b> 안에 이메일로</li><li>무료 수정 <b>{REVISIONS}회</b></li></ul>
+</div>
+</div></section>
+
+<section class="sec soft" aria-labelledby="growT"><div class="wrap">
+<div class="sec-head"><h2 id="growT">시기마다 한 장씩, 세 가지 성장 사진</h2><p>한복과 백일상, 돌상은 준비하지 않아도 돼요. 사진을 누르면 메뉴마다 고를 수 있는 분위기와 자세한 안내를 볼 수 있어요.</p></div>
+{grow()}
+</div></section>
+
+<section class="sec" aria-labelledby="thenT"><div class="wrap two">
+<div><div class="sec-head"><h2 id="thenT">50일, 100일이 지났어도 만들 수 있어요</h2><p>그 무렵에 휴대폰으로 찍어 둔 사진이 있으면 돼요. 돌을 앞두고 지나간 50일, 100일 사진까지 한꺼번에 맡겨도 좋아요.</p></div>
+<ul class="promise" style="margin-top:26px"><li><b>그때 찍어 둔 사진으로</b><span>사진첩에 있는 사진 몇 장이면 그 시기의 얼굴 그대로 만들어요.</span></li>
+<li><b>한복과 상차림은 준비 없이</b><span>백일상, 돌상, 한복, 소품은 사진소가 장면으로 만들어요.</span></li>
+<li><b>가족과 함께도</b><span>엄마 아빠, 형제 사진을 함께 올리면 가족이 함께한 사진으로 만들어요.</span></li></ul></div>
+<div class="then-now">
+<figure class="print">{pair('then', '놀이 매트 위에서 휴대폰으로 찍은 아기 사진 예시')}<figcaption>그때 휴대폰으로 찍은 사진</figcaption></figure>
+<svg class="then-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+<figure class="print">{pair('now', '그 사진으로 만든 곰돌이 모자 50일 사진 예시')}<figcaption>그 사진으로 만든 50일 사진</figcaption></figure>
+<p class="fine">예시 사진은 생성형 AI로 만든 이미지예요.</p>
+</div>
+</div></section>
+
+<section class="sec soft" aria-labelledby="vsT"><div class="wrap">
+<div class="sec-head"><h2 id="vsT">성장앨범, 셀프 촬영과 이렇게 달라요</h2><p>사진소 사진은 실제 촬영이 아니라 보내 주신 사진으로 만드는 이미지예요. 대신 준비할 것이 없고, 필요한 시기만 맡길 수 있어요.</p></div>
+<div class="table-scroll"><table class="vs" role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader"><span class="sr">비교 항목</span></th><th scope="col" role="columnheader">스튜디오 성장앨범</th><th scope="col" role="columnheader">셀프 촬영</th><th scope="col" role="columnheader" class="me">사진소</th></tr></thead><tbody role="rowgroup">{vs}</tbody></table></div>
+</div></section>
+
+<section class="sec" id="price" aria-labelledby="prT"><div class="wrap">
+<div class="sec-head"><h2 id="prT">아기 성장 사진 가격</h2><p>사람 수와 관계없이 메뉴와 장수로만 정해요. 3장은 같은 분위기에서 자세와 구도를 바꿔 만들어요.</p></div>
+<div class="table-scroll"><table class="menu-table" role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">메뉴</th><th scope="col" role="columnheader">1장</th><th scope="col" role="columnheader">3장</th><th scope="col" role="columnheader">받는 때(1장 / 3장)</th></tr></thead><tbody role="rowgroup">{rows}</tbody></table></div>
+<p class="fine" style="margin-top:14px">받는 때는 결제 확인 후 시간이에요. 모든 메뉴에 무료 수정 {REVISIONS}회가 들어 있고, 긴 변 4,000px 안팎의 고해상도 JPG로 보내 드려요.</p>
+</div></section>
+{maker('baby100', 'one', '아기 성장 사진 접수')}
+<section class="sec" aria-labelledby="tipT"><div class="wrap two">
+<div><div class="sec-head"><h2 id="tipT">사진은 이렇게 골라 주세요</h2></div><ul class="tips">{tips}</ul>
+<p class="kw"><b>이렇게도 찾아요</b>{E(", ".join(kw))}</p></div>
+<div><div class="sec-head"><h2 id="fqT">아기 성장 사진, 자주 묻는 질문</h2></div>{faq_html(BABY_FAQ)}</div>
+</div></section>
+
+<section class="sec soft" aria-labelledby="rlT"><div class="wrap">
+<div class="sec-head"><h2 id="rlT">함께 많이 맡기는 사진</h2></div>
+<ul class="cards four">{rel}</ul>
+</div></section>
+{band('아기 성장 사진, 오늘 맡기면 이틀 안에 받아요', f'1장 {won(low)}부터. 결제를 마치면 올려 둔 사진이 바로 접수돼요.')}"""
+    write('/baby/', head(m) + header('baby') + body + footer(('maker.js',), sticky=True))
 
 
 def guide_page():
@@ -609,7 +729,7 @@ def legal():
 
 def not_found():
     m = {'path': '/404.html', 'title': '페이지를 찾을 수 없어요 | 사진소', 'desc': '찾는 페이지가 없어요. 사진소 처음 화면이나 메뉴에서 다시 찾아보세요.', 'noindex': True}
-    links = ''.join(f'<li><a href="{svc_url(s)}">{E(s["name"])}</a></li>' for s in SERVICES)
+    links = f'<li><a href="{u("/baby/")}">아기 성장 사진(50일, 100일, 돌)</a></li>' + ''.join(f'<li><a href="{svc_url(s)}">{E(s["name"])}</a></li>' for s in SERVICES)
     body = f'''<section class="sec page-head"><div class="wrap doc"><h1>페이지를 찾을 수 없어요</h1><p>주소가 바뀌었거나 없는 페이지예요. 아래에서 찾아보세요.</p>
 <p style="margin-top:20px"><a class="btn btn-ink" href="{u('/')}">사진소 처음으로</a></p><ul style="margin-top:28px">{links}</ul></div></section>'''
     with open(os.path.join(OUT, '404.html'), 'w', encoding='utf-8') as f:
@@ -621,11 +741,12 @@ def extras():
     imgs = {'/': ['/assets/img/flat/' + x + '-1080.webp' for x in HOME_SETS]}
     for s in SERVICES:
         imgs['/' + s['id'] + '/'] = ['/assets/img/ex/' + s['ex'] + '-800.webp']
+    imgs['/baby/'] = ['/assets/img/flat/' + x + '-1080.webp' for x in FLAGSHIP]
     urls = []
     for p in PAGES_OUT:
         if p in ('/order/', '/check/'):
             continue
-        pri = '1.0' if p == '/' else '0.9' if any(p == '/' + s['id'] + '/' for s in SERVICES) else '0.6' if p in ('/terms/', '/privacy/', '/refund/') else '0.7'
+        pri = '1.0' if p == '/' else '0.9' if p == '/baby/' or any(p == '/' + s['id'] + '/' for s in SERVICES) else '0.6' if p in ('/terms/', '/privacy/', '/refund/') else '0.7'
         im = ''.join(f'<image:image><image:loc>{au(x)}</image:loc></image:image>' for x in imgs.get(p, []))
         urls.append(f'<url><loc>{au(p)}</loc><lastmod>{TODAY}</lastmod><priority>{pri}</priority>{im}</url>')
     sm = ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n'
@@ -633,7 +754,10 @@ def extras():
     open(os.path.join(OUT, 'sitemap.xml'), 'w', encoding='utf-8').write(sm)
     open(os.path.join(OUT, 'robots.txt'), 'w').write(f'User-agent: *\nAllow: /\nDisallow: /order/\nDisallow: /check/\nDisallow: /_src/\n\nSitemap: {au("/sitemap.xml")}\n')
     llms = [f'# 사진소 SAJINSO', '', f'> {TAGLINE}. 휴대폰 사진으로 만드는 온라인 사진관(운영 {OPERATOR["name"]}).', '',
-            '사진을 올리고 메뉴, 분위기, 장수를 고른 뒤 결제하면 생성형 AI로 장면을 만들고 사람이 다듬어 이메일로 보내요. 결과물은 생성형 AI 이미지예요.', '', '## 메뉴']
+            '사진을 올리고 메뉴, 분위기, 장수를 고른 뒤 결제하면 생성형 AI로 장면을 만들고 사람이 다듬어 이메일로 보내요. 결과물은 생성형 AI 이미지예요.', '', '## 대표 메뉴: 아기 성장 사진',
+            f'- [아기 성장 사진 한눈에 보기]({au("/baby/")}): 50일 사진, 100일 사진, 돌사진. 성장앨범 계약 없이 필요한 시기에 한 장씩, 지나간 시기도 그때 찍어 둔 사진으로 만들 수 있어요.']
+    llms += [f'- [{SERVICE[k]["name"]}]({au("/" + k + "/")}): 1장 {won(SERVICE[k]["price1"])}, 3장 {won(SERVICE[k]["price3"])}. {GROW[k][1]}' for k in FLAGSHIP]
+    llms += ['', '## 메뉴']
     llms += [f'- [{s["name"]}]({au("/" + s["id"] + "/")}): 1장 {won(s["price1"])}, 3장 {won(s["price3"])}, {s["hours"]}시간 안에. {s["sub"]}' for s in SERVICES]
     llms += ['', '## 안내', f'- [메뉴와 가격]({au("/menu/")})', f'- [이용안내]({au("/guide/")})', f'- [자주 묻는 질문]({au("/faq/")})', f'- [환불 정책]({au("/refund/")})', f'- 문의: {OPERATOR["email"]}', f'- 반려동물 사진: [펫플릭스]({PETFLIX}/)']
     open(os.path.join(OUT, 'llms.txt'), 'w', encoding='utf-8').write('\n'.join(llms) + '\n')
@@ -675,6 +799,6 @@ if __name__ == '__main__':
     home()
     for s in SERVICES:
         service(s)
-    menu_page(); guide_page(); faq_page(); order_page(); check_page(); legal(); not_found()
+    menu_page(); baby_page(); guide_page(); faq_page(); order_page(); check_page(); legal(); not_found()
     extras()
     print('pages', len(PAGES_OUT), '->', OUT)
